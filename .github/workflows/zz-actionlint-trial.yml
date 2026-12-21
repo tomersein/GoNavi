@@ -1,0 +1,27 @@
+name: actionlint trial (fork only)
+on:
+  push:
+    branches: [trial/actionlint]
+permissions:
+  contents: read
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: actionlint 1.7.12 on the changed workflows (PR branch)
+        run: |
+          set -o pipefail
+          FILES=".github/workflows/backend-tests.yml .github/workflows/release.yml .github/workflows/dev-build.yml .github/workflows/dev-publish.yml .github/workflows/publish-release.yml .github/workflows/star-history.yml"
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -no-color $FILES 2>&1 | tee pr.txt || true
+          echo "PR branch: $(grep -c '^\.github/' pr.txt || true) findings"
+      - name: actionlint 1.7.12 on the same files at Syngnat/GoNavi dev (base)
+        run: |
+          git remote add upstream https://github.com/Syngnat/GoNavi.git && git fetch -q upstream dev
+          git checkout -q upstream/dev -- .github/workflows
+          FILES=".github/workflows/backend-tests.yml .github/workflows/release.yml .github/workflows/dev-build.yml .github/workflows/dev-publish.yml .github/workflows/publish-release.yml .github/workflows/star-history.yml"
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -no-color $FILES 2>&1 | tee base.txt || true
+          echo "base (dev): $(grep -c '^\.github/' base.txt || true) findings"
